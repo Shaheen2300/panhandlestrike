@@ -906,6 +906,41 @@ already-current.
 
 ---
 
+## 2026-10-06
+
+### Alternative approach: history features + leave-one-year-out CV (`src/model_history_features.py`)
+
+Different idea from the county-held-out pipeline: (1) add block-group
+**land area** (the burst label needs >=5 flashes *inside* the polygon, so
+size matters), each block group's **own out-of-year anomaly/flash history**
+(overall and same calendar month), and **neighbours' history** (queen
+contiguity); (2) select models with **leave-one-year-out CV** on 2022-25,
+which matches the real forecasting use better than county hold-outs. History
+features always exclude the row's own year and, inside each fold, the
+held-out year. `flash_per_km2_4yr` (which includes the row's own year) is
+replaced by out-of-year flash history. Decision threshold chosen on 2022-25
+out-of-fold predictions (max accuracy), never on 2026.
+
+2026 test (2,356 rows, 35.4% positive; always-"no" accuracy 0.646):
+
+| | 2026 AUC | 2026 accuracy | balanced acc | F1 | precision | recall |
+|---|---|---|---|---|---|---|
+| Old 13 features, LogReg (thr 0.5) | 0.781 | 0.720 | — | — | — | — |
+| Old 13 features, Ensemble (best old) | 0.798 | 0.699 | 0.724 | 0.656 | 0.551 | 0.811 |
+| **New, LogReg (thr 0.51, picked on CV)** | **0.792** | **0.736** | **0.731** | **0.657** | **0.608** | 0.716 |
+
+New LogReg also has the highest LOYO-CV accuracy (0.742), so it is the pick
+without peeking at 2026. Gain is real but modest (+1.6 pts accuracy, +0.011
+AUC vs the reported LogReg); tree models did not improve.
+
+**Why the ceiling is low:** the share of block groups flagged swings wildly by
+year-month (June: 0.74 in 2023 vs 0.25 in 2024) and does not persist month to
+month. An *oracle* model told the true regional monthly rate (not available
+at forecast time) reaches only AUC 0.851 / accuracy 0.776 on 2026 - the
+practical upper bound for any geography-based forecast of this target.
+
+---
+
 ## Superseded history — 2026-09-10 snapshot, 2-year (2024-25) window
 
 Preserved verbatim as a historical record of what the original 2-year
